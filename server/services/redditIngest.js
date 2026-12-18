@@ -69,12 +69,48 @@ function isDirectImagePost(post) {
   );
 }
 
-export async function runRedditMemeIngest({ subreddits = DEFAULT_SUBREDDITS, limit = 10 } = {}) {
-  const token = await getRedditAccessToken();
-  if (!token) {
-    return { skipped: true, reason: 'REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET not set' };
+async function fetchSubredditPosts(sub, limit, oauthToken, userAgent) {
+  if (oauthToken) {
+    const res = await axios.get(`https://oauth.reddit.com/r/${sub}/top`, {
+      params: { t: 'day', limit },
+      headers: {
+        Authorization: `Bearer ${oauthToken}`,
+        'User-Agent': userAgent,
+      },
+      timeout: 15000,
+    });
+    return (res.data?.data?.children || [])
+      .map((c) => c.data)
+      .filter(isDirectImagePost)
+      .map((post) => ({
+        id: post.id,
+        title: post.title,
+        url: post.url,
+        ups: Number(post.ups || 100),
+      }));
   }
 
+  // Fallback when Reddit OAuth keys are not set: public meme-api.com proxy
+  const res = await axios.get(`https://meme-api.com/gimme/${sub}/${limit}`, {
+    timeout: 15000,
+  });
+  const memes = res.data?.memes || [];
+  return memes
+    .filter((m) => m && !m.nsfw && !m.spoiler && /\.(jpg|jpeg|png|webp)(\?.*)?$/i.test(m.url || ''))
+    .map((m) => {
+      const idMatch = String(m.postLink || '').match(/redd\.it\/([A-Za-z0-9]+)/i);
+      const id = idMatch ? idMatch[1] : crypto.createHash('md5').update(m.url).digest('hex').slice(0, 10);
+      return {
+        id,
+        title: m.title,
+        url: m.url,
+        ups: Number(m.ups || 100),
+      };
+    });
+}
+
+export async function runRedditMemeIngest({ subreddits = DEFAULT_SUBREDDITS, limit = 8 } = {}) {
+  const token = await getRedditAccessToken().catch(() => null);
   const userAgent = process.env.REDDIT_USER_AGENT || 'MisterStickerBot/1.0';
   const summary = [];
 
@@ -83,16 +119,7 @@ export async function runRedditMemeIngest({ subreddits = DEFAULT_SUBREDDITS, lim
     let skippedCount = 0;
 
     try {
-      const res = await axios.get(`https://oauth.reddit.com/r/${sub}/top`, {
-        params: { t: 'day', limit },
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'User-Agent': userAgent,
-        },
-        timeout: 15000,
-      });
-
-      const posts = (res.data?.data?.children || []).map((c) => c.data).filter(isDirectImagePost);
+      const posts = await fetchSubredditPosts(sub, limit, token, userAgent);
 
       for (const post of posts) {
         const externalId = `reddit_${post.id}`;
@@ -121,7 +148,7 @@ export async function runRedditMemeIngest({ subreddits = DEFAULT_SUBREDDITS, lim
             packTitle: `r/${sub}`,
             category: sub.toLowerCase().includes('indian') ? 'Desi Memes' : 'Memes',
             tags: ['reddit', sub.toLowerCase(), ...titleWords],
-            trendingScore: Number(post.ups || 100),
+            trendingScore: post.ups,
           });
 
           if (skipped) skippedCount++;
@@ -137,5 +164,5 @@ export async function runRedditMemeIngest({ subreddits = DEFAULT_SUBREDDITS, lim
     }
   }
 
-  return { skipped: false, summary };
+  return { skipped: false, mode: token ? 'oauth' : 'meme-api', summary };
 }

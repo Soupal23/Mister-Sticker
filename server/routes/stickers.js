@@ -4,6 +4,8 @@ import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import { getCached, setCached, clearTrendingCache } from '../services/cache.js';
 import { importTelegramPack } from '../services/telegramIngest.js';
 import { runFullTrendingIngest } from '../jobs/ingestCron.js';
+import { generateStickerImageBuffer } from '../services/geminiService.js';
+import { ingestNormalizedSticker } from '../services/stickerProcessor.js';
 
 const router = express.Router();
 
@@ -88,6 +90,44 @@ router.post('/import-telegram', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('Telegram import error:', err.message);
     return res.status(400).json({ error: err.message || 'Telegram pack import failed' });
+  }
+});
+
+router.post('/generate', requireAuth, async (req, res) => {
+  try {
+    const prompt = String(req.body?.prompt || '').trim();
+    const style = String(req.body?.style || 'Cartoon');
+    const topCaption = String(req.body?.topCaption || '').trim();
+    const bottomCaption = String(req.body?.bottomCaption || '').trim();
+    const category = String(req.body?.category || 'Memes');
+
+    if (prompt.length < 3) {
+      return res.status(400).json({ error: 'Describe your sticker in at least 3 characters' });
+    }
+
+    const { buffer, usedFallback } = await generateStickerImageBuffer({
+      prompt,
+      style,
+      topCaption,
+      bottomCaption,
+    });
+
+    const { sticker } = await ingestNormalizedSticker({
+      buffer,
+      source: 'ai',
+      title: prompt.slice(0, 60),
+      prompt,
+      packTitle: `${style} AI Studio`,
+      category,
+      tags: ['ai', style.toLowerCase(), ...prompt.split(/\s+/).slice(0, 5)],
+      trendingScore: 150,
+      creatorId: req.user._id,
+    });
+
+    return res.status(201).json({ sticker, usedFallback });
+  } catch (err) {
+    console.error('AI sticker generation error:', err);
+    return res.status(500).json({ error: 'Failed to generate sticker' });
   }
 });
 

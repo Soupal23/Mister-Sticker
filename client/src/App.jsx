@@ -3,6 +3,8 @@ import { Routes, Route, NavLink, Link } from 'react-router-dom';
 import { Sparkles, Swords, Compass, FolderHeart, Sticker, LogOut, Phone, LogIn } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Auth from './pages/Auth';
+import Explore from './pages/Explore';
+import MyPacks from './pages/MyPacks';
 import LinkWhatsAppModal from './components/LinkWhatsAppModal';
 
 function PlaceholderPage({ title, subtitle }) {
@@ -101,15 +103,7 @@ function AppShell() {
       <main className="mx-auto max-w-6xl px-4 py-6">
         <Routes>
           <Route path="/auth" element={<Auth />} />
-          <Route
-            path="/"
-            element={
-              <PlaceholderPage
-                title="Trending WhatsApp Stickers"
-                subtitle="Telegram packs, viral Reddit cutouts, and community AI stickers — sent straight to your WhatsApp."
-              />
-            }
-          />
+          <Route path="/" element={<Explore />} />
           <Route
             path="/create"
             element={
@@ -128,15 +122,7 @@ function AppShell() {
               />
             }
           />
-          <Route
-            path="/packs"
-            element={
-              <PlaceholderPage
-                title="My Saved Packs"
-                subtitle="Manage your saved stickers and linked WhatsApp number."
-              />
-            }
-          />
+          <Route path="/packs" element={<MyPacks />} />
         </Routes>
       </main>
 

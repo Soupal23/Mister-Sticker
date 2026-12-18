@@ -1,0 +1,11 @@
+{
+  "name": "mister-sticker",
+  "private": true,
+  "description": "Full-stack WhatsApp sticker platform with Telegram/Reddit trending ingestion, AI Sticker Studio, Baileys bot delivery, and 3-round AI-judged sticker battles",
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build:client": "npm --prefix client run build",
+    "install:all": "npm --prefix server install && npm --prefix client install"
+  }
+}

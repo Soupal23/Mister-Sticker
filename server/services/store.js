@@ -111,7 +111,7 @@ export async function createUser(data) {
 
 export async function updateUserWhatsApp(userId, whatsappNumber) {
   if (isMongoConnected()) {
-    return User.findByIdAndUpdate(userId, { whatsappNumber }, { new: true }).lean();
+    return User.findByIdAndUpdate(userId, { whatsappNumber }, { returnDocument: 'after' }).lean();
   }
   await ensureLocalLoaded();
   const user = mem.users.find((u) => String(u._id) === String(userId));
@@ -407,7 +407,7 @@ export async function createBattleRecord(data) {
 
 export async function updateBattleByCode(roomCode, updates) {
   if (isMongoConnected()) {
-    return Battle.findOneAndUpdate({ roomCode }, updates, { new: true }).lean();
+    return Battle.findOneAndUpdate({ roomCode }, updates, { returnDocument: 'after' }).lean();
   }
   await ensureLocalLoaded();
   const b = mem.battles.find((x) => x.roomCode === roomCode);

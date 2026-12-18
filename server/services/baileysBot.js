@@ -3,6 +3,7 @@ import { fileURLToPath } from 'url';
 import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion,
+  makeCacheableSignalKeyStore,
   useMultiFileAuthState,
 } from '@whiskeysockets/baileys';
 import pino from 'pino';
@@ -32,14 +33,17 @@ export async function initBaileysBot() {
   }
 
   botStatus = 'connecting';
+  const logger = pino({ level: 'silent' });
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   const { version } = await fetchLatestBaileysVersion();
 
   sock = makeWASocket({
     version,
-    auth: state,
-    logger: pino({ level: 'silent' }),
-    printQRInTerminal: false,
+    auth: {
+      creds: state.creds,
+      keys: makeCacheableSignalKeyStore(state.keys, logger),
+    },
+    logger,
     browser: ['Mister Sticker Bot', 'Chrome', '1.0.0'],
   });
 
@@ -87,7 +91,26 @@ export async function sendStickerToWhatsApp(phoneNumber, webpBuffer) {
     );
   }
 
-  const jid = `${digits}@s.whatsapp.net`;
-  await sock.sendMessage(jid, { sticker: webpBuffer });
-  return { delivered: true, jid };
+  let targetJid = `${digits}@s.whatsapp.net`;
+  try {
+    const results = await sock.onWhatsApp(digits);
+    const match = Array.isArray(results) ? results[0] : null;
+    if (match && !match.exists) {
+      throw new Error(
+        `Number +${digits} is not registered on WhatsApp. Make sure you included your country code (e.g., 91${digits.slice(-10)}).`
+      );
+    }
+    if (match?.jid) {
+      targetJid = match.jid;
+    }
+  } catch (err) {
+    if (err.message?.includes('not registered on WhatsApp')) {
+      throw err;
+    }
+    // If onWhatsApp lookup itself fails transiently, fall back to direct JID
+    console.warn('onWhatsApp lookup warning:', err.message);
+  }
+
+  await sock.sendMessage(targetJid, { sticker: webpBuffer });
+  return { delivered: true, jid: targetJid };
 }

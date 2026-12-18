@@ -1,0 +1,63 @@
+import 'dotenv/config';
+import express from 'express';
+import http from 'http';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import cors from 'cors';
+import mongoose from 'mongoose';
+import { Server } from 'socket.io';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+const server = http.createServer(app);
+
+const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
+const PORT = process.env.PORT || 5000;
+
+const io = new Server(server, {
+  cors: {
+    origin: CLIENT_URL,
+    methods: ['GET', 'POST'],
+  },
+});
+
+app.use(cors({ origin: CLIENT_URL, credentials: true }));
+app.use(express.json({ limit: '10mb' }));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+app.get('/api/health', (_req, res) => {
+  res.json({
+    ok: true,
+    service: 'mister-sticker-server',
+    dbState: mongoose.connection.readyState,
+  });
+});
+
+io.on('connection', (socket) => {
+  console.log(`Socket connected: ${socket.id}`);
+  socket.on('disconnect', () => {
+    console.log(`Socket disconnected: ${socket.id}`);
+  });
+});
+
+async function startServer() {
+  const mongoUri = process.env.MONGODB_URI;
+  if (mongoUri) {
+    try {
+      await mongoose.connect(mongoUri);
+      console.log('Connected to MongoDB');
+    } catch (err) {
+      console.warn('MongoDB connection failed (server will still boot):', err.message);
+    }
+  } else {
+    console.warn('MONGODB_URI not set; running without DB connection');
+  }
+
+  server.listen(PORT, () => {
+    console.log(`Mister Sticker server listening on http://localhost:${PORT}`);
+  });
+}
+
+startServer();

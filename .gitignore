@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+workers/.venv/
+workers/__pycache__/
+
+# Env & secrets
+.env
+client/.env
+server/.env
+server/baileys_auth/
+
+# Build & logs
+client/dist/
+server/uploads/
+*.log
+.DS_Store
+Thumbs.db

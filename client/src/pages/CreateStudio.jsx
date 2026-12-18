@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, Send, BookmarkPlus, Wand2, Check } from 'lucide-react';
+import { Sparkles, Wand2, Paintbrush } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import WhatsAppPreview from '../components/WhatsAppPreview';
@@ -90,13 +90,13 @@ export default function CreateStudio() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {toast && (
         <div
-          className={`fixed bottom-5 right-5 z-50 rounded-xl border px-4 py-3 text-sm font-medium shadow-xl ${
+          className={`fixed bottom-5 right-5 z-50 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-2xl backdrop-blur ${
             toast.type === 'error'
-              ? 'border-rose-500/40 bg-rose-950/95 text-rose-200'
-              : 'border-emerald-500/40 bg-emerald-950/95 text-emerald-200'
+              ? 'border-[#E11D64]/50 bg-[#231019]/95 text-rose-200'
+              : 'border-[#2BF27A]/50 bg-[#10241A]/95 text-[#2BF27A]'
           }`}
         >
           {toast.message}
@@ -104,66 +104,81 @@ export default function CreateStudio() {
       )}
 
       <div>
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-500/15 px-3 py-1 text-xs font-semibold text-fuchsia-300">
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E11D64] px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white">
           <Sparkles className="h-3.5 w-3.5" />
           Prompt-to-WhatsApp Sticker
         </div>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+        <h1 className="font-display mt-3.5 text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
           AI Sticker Studio
         </h1>
-        <p className="mt-1 text-sm text-zinc-400">
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400">
           Can&apos;t find the exact reaction you want? Describe it and we&apos;ll cut it out, size
-          it to 512×512 WebP, and push it straight to your WhatsApp.
+          it to <span className="font-mono font-bold text-[#2BF27A]">512×512</span> WebP, and push
+          it straight to your WhatsApp.
         </p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
         <form
           onSubmit={handleGenerate}
-          className="space-y-5 rounded-3xl border border-zinc-800 bg-zinc-900/70 p-6 lg:col-span-7"
+          className="space-y-5 rounded-3xl border border-[#262936] bg-[#161820] p-6 lg:col-span-7"
         >
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-300">
               Describe Your Sticker
             </label>
             <textarea
               rows={3}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="e.g. a dramatic cat sipping iced coffee with sunglasses"
+              placeholder="grumpy cat drinking masala chai wearing sunglasses"
               required
-              className="mt-2 w-full rounded-2xl border border-zinc-700 bg-zinc-950 p-3.5 text-sm text-white placeholder-zinc-500 focus:border-fuchsia-500 focus:outline-none"
+              className="mt-2.5 w-full rounded-2xl border border-[#262936] bg-[#11131A] p-4 text-sm text-white placeholder-zinc-500 focus:border-[#2BF27A] focus:outline-none"
             />
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {SAMPLE_PROMPTS.map((sample) => (
-                <button
-                  key={sample}
-                  type="button"
-                  onClick={() => setPrompt(sample)}
-                  className="rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[11px] text-zinc-400 transition hover:border-fuchsia-500/40 hover:text-zinc-200"
-                >
-                  {sample}
-                </button>
-              ))}
+          </div>
+
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+              Try a Viral Prompt
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {SAMPLE_PROMPTS.map((sample) => {
+                const isSelected = prompt.trim() === sample;
+                return (
+                  <button
+                    key={sample}
+                    type="button"
+                    onClick={() => setPrompt(sample)}
+                    className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
+                      isSelected
+                        ? 'border-[#2BF27A]/60 bg-[#2BF27A]/10 text-[#2BF27A]'
+                        : 'border-[#262936] bg-[#11131A] text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'
+                    }`}
+                  >
+                    {sample}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-300">
               Art Style
             </label>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-2.5 flex flex-wrap gap-2">
               {STYLES.map((s) => (
                 <button
                   key={s}
                   type="button"
                   onClick={() => setStyle(s)}
-                  className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                  className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
                     style === s
-                      ? 'bg-fuchsia-500 text-zinc-950'
-                      : 'border border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-700'
+                      ? 'glow-magenta bg-[#E11D64] text-white'
+                      : 'border border-[#262936] bg-[#11131A] text-zinc-300 hover:border-zinc-500 hover:text-white'
                   }`}
                 >
+                  {style === s && <Paintbrush className="h-3.5 w-3.5" />}
                   {s}
                 </button>
               ))}
@@ -172,7 +187,7 @@ export default function CreateStudio() {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-zinc-400">
+              <label className="block text-xs font-semibold text-zinc-300">
                 Top Caption (optional)
               </label>
               <input
@@ -181,11 +196,11 @@ export default function CreateStudio() {
                 onChange={(e) => setTopCaption(e.target.value)}
                 placeholder="ME EVERY MONDAY"
                 maxLength={28}
-                className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white placeholder-zinc-600 focus:border-fuchsia-500 focus:outline-none"
+                className="mt-1.5 w-full rounded-2xl border border-[#262936] bg-[#11131A] px-4 py-2.5 text-xs font-medium text-white placeholder-zinc-600 focus:border-[#2BF27A] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-zinc-400">
+              <label className="block text-xs font-semibold text-zinc-300">
                 Bottom Caption (optional)
               </label>
               <input
@@ -194,7 +209,7 @@ export default function CreateStudio() {
                 onChange={(e) => setBottomCaption(e.target.value)}
                 placeholder="NO THOUGHTS"
                 maxLength={28}
-                className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white placeholder-zinc-600 focus:border-fuchsia-500 focus:outline-none"
+                className="mt-1.5 w-full rounded-2xl border border-[#262936] bg-[#11131A] px-4 py-2.5 text-xs font-medium text-white placeholder-zinc-600 focus:border-[#2BF27A] focus:outline-none"
               />
             </div>
           </div>
@@ -202,51 +217,28 @@ export default function CreateStudio() {
           <button
             type="submit"
             disabled={generating}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-emerald-400 py-3 text-sm font-bold text-zinc-950 transition hover:opacity-95 disabled:opacity-50"
+            className="glow-mint flex w-full items-center justify-center gap-2 rounded-full bg-[#2BF27A] py-3.5 text-sm font-extrabold text-[#08130C] transition hover:brightness-110 disabled:opacity-50"
           >
             <Wand2 className={`h-4 w-4 ${generating ? 'animate-spin' : ''}`} />
             {generating ? 'Generating 512×512 WebP...' : 'Generate Sticker'}
           </button>
         </form>
 
-        <div className="space-y-4 lg:col-span-5">
+        <div className="lg:col-span-5">
           <WhatsAppPreview
             imageUrl={sticker?.imageUrl}
             caption={
               usedFallback
-                ? 'Demo card mode (add GEMINI_API_KEY in server/.env for full AI art)'
+                ? 'Demo card mode (add GEMINI_API_KEY)'
                 : sticker
-                ? 'WhatsApp-ready 512×512 transparent .webp'
-                : ''
+                ? '512×512 WebP Ready'
+                : '512×512 WebP Ready'
             }
+            onSendWhatsApp={handleSendWhatsApp}
+            onSavePack={handleSavePack}
+            sending={sending}
+            saved={saved}
           />
-
-          {sticker && (
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={handleSendWhatsApp}
-                disabled={sending}
-                className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-3 text-sm font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
-              >
-                <Send className="h-4 w-4" />
-                {sending ? 'Sending...' : 'Save to WhatsApp'}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleSavePack}
-                className={`flex items-center gap-1.5 rounded-2xl border px-4 py-3 text-sm font-semibold transition ${
-                  saved
-                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                    : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-600'
-                }`}
-              >
-                {saved ? <Check className="h-4 w-4" /> : <BookmarkPlus className="h-4 w-4" />}
-                {saved ? 'Saved' : 'Save'}
-              </button>
-            </div>
-          )}
         </div>
       </div>
 

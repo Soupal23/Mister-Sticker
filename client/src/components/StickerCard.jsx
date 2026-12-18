@@ -5,10 +5,22 @@ import { api, resolveStickerUrl } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 
 const SOURCE_BADGES = {
-  telegram: { label: 'Telegram', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
-  reddit: { label: 'Reddit', cls: 'bg-orange-500/15 text-orange-300 border-orange-500/30' },
-  ai: { label: 'AI Studio', cls: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30' },
-  community: { label: 'Community', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
+  telegram: {
+    label: 'Telegram',
+    cls: 'bg-[#FACC15] text-[#0E0F14] border-transparent',
+  },
+  reddit: {
+    label: 'Reddit',
+    cls: 'bg-[#E11D64] text-white border-transparent',
+  },
+  ai: {
+    label: 'AI Studio',
+    cls: 'bg-[#FACC15] text-[#0E0F14] border-transparent',
+  },
+  community: {
+    label: 'Community',
+    cls: 'bg-[#2BF27A]/15 text-[#2BF27A] border-[#2BF27A]/50',
+  },
 };
 
 export default function StickerCard({
@@ -27,6 +39,7 @@ export default function StickerCard({
   const [sending, setSending] = useState(false);
 
   const badge = SOURCE_BADGES[sticker.source] || SOURCE_BADGES.community;
+  const isPackMode = Boolean(onRemoveFromPack);
 
   async function handleLike() {
     if (!user) return onNeedAuth?.();
@@ -71,47 +84,40 @@ export default function StickerCard({
     }
   }
 
+  const subtitle = isPackMode
+    ? '512×512 WebP'
+    : [sticker.packTitle, sticker.category].filter(Boolean).join(' · ') || '512×512 WebP';
+
   return (
     <motion.div
       layout
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-800/90 bg-zinc-900/70 transition hover:border-emerald-500/40"
+      className="group flex flex-col rounded-3xl border border-[#262936] bg-[#161820] p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#2BF27A]/45"
     >
-      <div className="sticker-checker relative flex aspect-square items-center justify-center p-4">
-        <span
-          className={`absolute left-2.5 top-2.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${badge.cls}`}
-        >
-          {badge.label}
-        </span>
-
-        {onRemoveFromPack && (
-          <button
-            type="button"
-            onClick={() => onRemoveFromPack(sticker._id)}
-            title="Remove from pack"
-            className="absolute right-2.5 top-2.5 rounded-lg bg-zinc-950/80 p-1.5 text-zinc-400 opacity-0 transition hover:text-rose-400 group-hover:opacity-100"
+      <div className="sticker-checker relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl border border-[#222532] p-4">
+        {!isPackMode && (
+          <span
+            className={`absolute left-2.5 top-2.5 z-10 rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${badge.cls}`}
           >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+            {badge.label}
+          </span>
         )}
 
         <img
           src={resolveStickerUrl(sticker.imageUrl)}
           alt={sticker.title}
           loading="lazy"
-          className="h-full w-full object-contain drop-shadow-md transition duration-200 group-hover:scale-105"
+          className="h-full w-full object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.55)] transition duration-200 group-hover:scale-105"
         />
       </div>
 
-      <div className="flex flex-1 flex-col justify-between gap-2.5 p-3">
+      <div className="mt-3 flex flex-1 flex-col justify-between gap-3 px-0.5">
         <div>
-          <p className="truncate text-sm font-semibold text-white" title={sticker.title}>
+          <p className="truncate text-sm font-bold text-white" title={sticker.title}>
             {sticker.title}
           </p>
-          {sticker.packTitle && (
-            <p className="truncate text-xs text-zinc-500">{sticker.packTitle}</p>
-          )}
+          <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-500">{subtitle}</p>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -119,39 +125,50 @@ export default function StickerCard({
             type="button"
             onClick={handleSendWhatsApp}
             disabled={sending}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-2.5 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
+            className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#2BF27A] px-3 text-xs font-extrabold text-[#08130C] transition hover:brightness-110 disabled:opacity-50"
           >
             <Send className="h-3.5 w-3.5" />
-            {sending ? 'Sending...' : 'Save to WA'}
+            <span>{sending ? 'Sending...' : 'Save to WA'}</span>
           </button>
 
-          {!onRemoveFromPack && (
+          {isPackMode ? (
             <button
               type="button"
-              onClick={handleSavePack}
-              title="Save to pack"
-              className={`rounded-xl border p-2 transition ${
-                saved
-                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                  : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-white'
-              }`}
+              onClick={() => onRemoveFromPack(sticker._id)}
+              title="Remove from pack"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#262936] bg-[#11131A] text-zinc-400 transition hover:border-rose-500/50 hover:text-rose-400"
             >
-              {saved ? <Check className="h-3.5 w-3.5" /> : <BookmarkPlus className="h-3.5 w-3.5" />}
+              <Trash2 className="h-3.5 w-3.5" />
             </button>
-          )}
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={handleSavePack}
+                title="Save to pack"
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition ${
+                  saved
+                    ? 'border-[#2BF27A]/50 bg-[#2BF27A]/15 text-[#2BF27A]'
+                    : 'border-[#262936] bg-[#11131A] text-zinc-400 hover:border-zinc-600 hover:text-white'
+                }`}
+              >
+                {saved ? <Check className="h-3.5 w-3.5" /> : <BookmarkPlus className="h-3.5 w-3.5" />}
+              </button>
 
-          <button
-            type="button"
-            onClick={handleLike}
-            className={`flex items-center gap-1 rounded-xl border px-2 py-2 text-xs font-medium transition ${
-              liked
-                ? 'border-rose-500/40 bg-rose-500/15 text-rose-400'
-                : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-white'
-            }`}
-          >
-            <Heart className={`h-3.5 w-3.5 ${liked ? 'fill-current' : ''}`} />
-            {likes}
-          </button>
+              <button
+                type="button"
+                onClick={handleLike}
+                className={`flex h-9 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition ${
+                  liked
+                    ? 'border-[#E11D64]/60 bg-[#E11D64]/15 text-[#FF4D8D]'
+                    : 'border-[#262936] bg-[#11131A] text-zinc-300 hover:border-zinc-600 hover:text-white'
+                }`}
+              >
+                <Heart className={`h-3.5 w-3.5 ${liked ? 'fill-current' : ''}`} />
+                <span>{likes}</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
     </motion.div>

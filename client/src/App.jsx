@@ -22,31 +22,33 @@ function AppShell() {
   ];
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
-          <NavLink to="/" className="flex items-center gap-2 text-lg font-bold tracking-tight text-white">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500 text-zinc-950">
-              <Sticker className="h-5 w-5" />
+    <div className="min-h-screen bg-[#0E0F14] text-zinc-100">
+      <header className="sticky top-0 z-40 border-b border-[#222532] bg-[#0E0F14]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5">
+          <NavLink to="/" className="flex items-center gap-2.5 text-base font-bold tracking-tight text-white">
+            <span className="glow-mint flex h-9 w-9 items-center justify-center rounded-xl bg-[#2BF27A] text-[#08130C]">
+              <Sticker className="h-5 w-5" strokeWidth={2.4} />
             </span>
-            <span className="hidden xs:inline sm:inline">Mister Sticker</span>
+            <span className="font-display hidden text-sm font-bold tracking-tight text-white sm:inline">
+              Mister Sticker
+            </span>
           </NavLink>
 
-          <nav className="flex items-center gap-1">
+          <nav className="flex items-center gap-1 rounded-full border border-[#262936] bg-[#14161E] p-1">
             {navItems.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
                 end={to === '/'}
                 className={({ isActive }) =>
-                  `flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium transition ${
+                  `flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 ${
                     isActive
-                      ? 'bg-emerald-500/15 text-emerald-400'
-                      : 'text-zinc-400 hover:bg-zinc-900 hover:text-white'
+                      ? 'glow-mint bg-[#2BF27A] text-[#08130C]'
+                      : 'text-zinc-400 hover:text-white'
                   }`
                 }
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-3.5 w-3.5" />
                 <span className="hidden md:inline">{label}</span>
               </NavLink>
             ))}
@@ -58,43 +60,52 @@ function AppShell() {
                 <button
                   type="button"
                   onClick={() => setWaModalOpen(true)}
-                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                  className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                     user.whatsappNumber
-                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                      : 'border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-emerald-500/50'
+                      ? 'border-[#2BF27A]/40 bg-[#2BF27A]/10 text-[#2BF27A]'
+                      : 'border-[#262936] bg-[#161820] text-zinc-200 hover:border-[#2BF27A]/50'
                   }`}
                 >
-                  <Phone className="h-3.5 w-3.5" />
+                  <Phone className="h-3.5 w-3.5 text-[#2BF27A]" />
                   <span className="hidden sm:inline">
                     {user.whatsappNumber ? `+${user.whatsappNumber}` : 'Link WhatsApp'}
                   </span>
                 </button>
-                <span className="hidden text-xs font-medium text-zinc-400 lg:inline">
+                <span className="hidden rounded-full border border-[#262936] bg-[#161820] px-3 py-1.5 text-xs font-semibold text-zinc-300 lg:inline">
                   {user.username}
                 </span>
                 <button
                   type="button"
                   onClick={logout}
                   title="Log out"
-                  className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262936] bg-[#161820] text-zinc-400 transition hover:border-rose-500/50 hover:text-rose-400"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut className="h-3.5 w-3.5" />
                 </button>
               </>
             ) : (
-              <Link
-                to="/auth"
-                className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
-              >
-                <LogIn className="h-4 w-4" />
-                Log In
-              </Link>
+              <>
+                <Link
+                  to="/auth"
+                  className="hidden items-center gap-1.5 rounded-full border border-[#262936] bg-[#161820] px-3.5 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-[#2BF27A]/50 sm:flex"
+                >
+                  <Phone className="h-3.5 w-3.5 text-[#2BF27A]" />
+                  Link WhatsApp
+                </Link>
+                <Link
+                  to="/auth"
+                  className="glow-mint flex items-center gap-1.5 rounded-full bg-[#2BF27A] px-4 py-1.5 text-xs font-bold text-[#08130C] transition hover:brightness-110"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  Log In
+                </Link>
+              </>
             )}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className="mx-auto max-w-6xl px-4 py-7">
         <Routes>
           <Route path="/auth" element={<Auth />} />
           <Route path="/" element={<Explore />} />

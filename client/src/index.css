@@ -1,17 +1,59 @@
 @import "tailwindcss";
 
+@theme {
+  --font-display: "Unbounded", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-obsidian: #0E0F14;
+  --color-surface: #161820;
+  --color-well: #11131A;
+  --color-stroke: #262936;
+  --color-mint: #2BF27A;
+  --color-magenta: #E11D64;
+  --color-acid: #FACC15;
+}
+
 @layer base {
   body {
-    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--font-sans);
+    background-color: #0E0F14;
+    color: #F4F4F5;
   }
 }
 
+.font-display {
+  font-family: var(--font-display);
+}
+
 .sticker-checker {
+  background-color: #12141C;
   background-image:
-    linear-gradient(45deg, rgba(255, 255, 255, 0.04) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(255, 255, 255, 0.04) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.04) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.04) 75%);
-  background-size: 16px 16px;
-  background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+    radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.05) 0%, transparent 65%),
+    linear-gradient(45deg, rgba(255, 255, 255, 0.025) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.025) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.025) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.025) 75%);
+  background-size: 100% 100%, 16px 16px, 16px 16px, 16px 16px, 16px 16px;
+  background-position: 0 0, 0 0, 0 8px, 8px -8px, -8px 0px;
+}
+
+.glow-mint {
+  box-shadow: 0 0 22px rgba(43, 242, 122, 0.35);
+}
+
+.glow-mint-soft {
+  box-shadow: 0 0 28px rgba(43, 242, 122, 0.12);
+}
+
+.glow-magenta {
+  box-shadow: 0 0 22px rgba(225, 29, 100, 0.35);
+}
+
+.glow-magenta-soft {
+  box-shadow: 0 0 28px rgba(225, 29, 100, 0.12);
+}
+
+.glow-acid-soft {
+  box-shadow: 0 0 24px rgba(250, 204, 21, 0.14);
 }

@@ -31,57 +31,60 @@ export default function ImportTelegramModal({ isOpen, onClose, onImported }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl">
+      <div className="glow-magenta-soft w-full max-w-md rounded-3xl border border-[#E11D64]/40 bg-[#161820] p-6 shadow-2xl">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sky-400">
-            <Download className="h-5 w-5" />
-            <h2 className="text-lg font-semibold text-white">Import Telegram Pack</h2>
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E11D64]/15 text-[#E11D64]">
+              <Download className="h-4 w-4" />
+            </span>
+            <h2 className="font-display text-base font-bold text-white">Import Telegram Pack</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#262936] bg-[#11131A] text-zinc-400 transition hover:text-white"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        <p className="mt-2 text-sm text-zinc-400">
-          Paste any public <code className="text-zinc-200">t.me/addstickers/...</code> link or pack
-          short name. We automatically pull the static stickers, pad them to{' '}
-          <span className="text-zinc-200">512×512 WebP</span>, and add them to the trending feed.
+        <p className="mt-3 text-sm leading-relaxed text-zinc-400">
+          Paste any public <code className="font-mono text-xs text-zinc-200">t.me/addstickers/...</code>{' '}
+          link or pack short name. We pull static stickers, normalize them to{' '}
+          <span className="font-semibold text-[#2BF27A]">512×512 WebP</span>, and drop them into the
+          trending feed.
         </p>
 
-        <form onSubmit={handleImport} className="mt-4 space-y-4">
+        <form onSubmit={handleImport} className="mt-5 space-y-4">
           <input
             type="text"
             value={packInput}
             onChange={(e) => setPackInput(e.target.value)}
             placeholder="https://t.me/addstickers/Animals"
             required
-            className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-sky-500 focus:outline-none"
+            className="w-full rounded-full border border-[#262936] bg-[#11131A] px-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#E11D64] focus:outline-none"
           />
 
           {error && <p className="text-sm text-rose-400">{error}</p>}
           {result && (
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">
+            <div className="rounded-2xl border border-[#2BF27A]/35 bg-[#2BF27A]/10 p-3 text-sm text-[#2BF27A]">
               Imported <strong>{result.importedCount}</strong> stickers from{' '}
               <strong>{result.packTitle}</strong> ({result.skippedCount} already existed).
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl px-4 py-2 text-sm font-medium text-zinc-400 hover:bg-zinc-800 hover:text-white"
+              className="rounded-full border border-[#262936] bg-[#11131A] px-4 py-2 text-xs font-semibold text-zinc-300 transition hover:text-white"
             >
               Close
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-sky-400 disabled:opacity-50"
+              className="glow-magenta rounded-full bg-[#E11D64] px-5 py-2 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-50"
             >
               {loading ? 'Importing...' : 'Import Pack'}
             </button>

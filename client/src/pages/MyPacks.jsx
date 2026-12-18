@@ -68,14 +68,14 @@ export default function MyPacks() {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
-        <h2 className="text-xl font-bold text-white">Sign in to view your packs</h2>
-        <p className="mt-2 text-sm text-zinc-400">
+      <div className="glow-mint-soft mx-auto max-w-md rounded-3xl border border-[#2BF27A]/35 bg-[#161820] p-8 text-center">
+        <h2 className="font-display text-xl font-extrabold text-white">Sign in to view your packs</h2>
+        <p className="mt-2.5 text-sm text-zinc-400">
           Save trending stickers, organize battle decks, and link your WhatsApp number.
         </p>
         <Link
           to="/auth"
-          className="mt-5 inline-block rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-emerald-400"
+          className="glow-mint mt-6 inline-block rounded-full bg-[#2BF27A] px-6 py-2.5 text-xs font-extrabold text-[#08130C] transition hover:brightness-110"
         >
           Log In or Try Guest Demo
         </Link>
@@ -84,15 +84,16 @@ export default function MyPacks() {
   }
 
   const activePack = packs.find((p) => p._id === activePackId) || packs[0];
+  const isOnline = botStatus?.status === 'connected';
 
   return (
     <div className="space-y-6">
       {toast && (
         <div
-          className={`fixed bottom-5 right-5 z-50 rounded-xl border px-4 py-3 text-sm font-medium shadow-xl ${
+          className={`fixed bottom-5 right-5 z-50 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-2xl backdrop-blur ${
             toast.type === 'error'
-              ? 'border-rose-500/40 bg-rose-950/95 text-rose-200'
-              : 'border-emerald-500/40 bg-emerald-950/95 text-emerald-200'
+              ? 'border-[#E11D64]/50 bg-[#231019]/95 text-rose-200'
+              : 'border-[#2BF27A]/50 bg-[#10241A]/95 text-[#2BF27A]'
           }`}
         >
           {toast.message}
@@ -100,40 +101,46 @@ export default function MyPacks() {
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+        <div className="flex items-center justify-between gap-4 rounded-3xl border border-[#262936] bg-[#161820] px-6 py-5">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
               Linked WhatsApp Number
             </p>
-            <p className="mt-1 text-base font-semibold text-white">
+            <p className="mt-1 text-base font-extrabold text-white">
               {user.whatsappNumber ? `+${user.whatsappNumber}` : 'Not linked yet'}
             </p>
           </div>
           <button
             type="button"
             onClick={() => setWaModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400"
+            className="glow-mint flex items-center gap-1.5 rounded-full bg-[#2BF27A] px-5 py-2.5 text-xs font-extrabold text-[#08130C] transition hover:brightness-110"
           >
             <Phone className="h-3.5 w-3.5" />
             {user.whatsappNumber ? 'Change' : 'Link Now'}
           </button>
         </div>
 
-        <div className="flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+        <div
+          className={`flex items-center justify-between gap-4 rounded-3xl border px-6 py-5 ${
+            isOnline
+              ? 'glow-mint-soft border-[#2BF27A]/40 bg-[#141A1A]'
+              : 'border-[#262936] bg-[#161820]'
+          }`}
+        >
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
               Baileys WhatsApp Bot Status
             </p>
-            <p className="mt-1 text-sm font-semibold capitalize text-white">
+            <p className="mt-1 text-base font-extrabold capitalize text-white">
               {botStatus?.status || 'checking...'}
             </p>
           </div>
-          {botStatus?.status === 'connected' ? (
-            <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-400">
+          {isOnline ? (
+            <span className="flex items-center gap-1.5 rounded-full border border-[#2BF27A]/60 bg-[#2BF27A]/10 px-4 py-1.5 text-xs font-bold text-[#2BF27A]">
               <Wifi className="h-3.5 w-3.5" /> Online
             </span>
           ) : (
-            <span className="flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300">
+            <span className="flex items-center gap-1.5 rounded-full border border-[#FACC15]/50 bg-[#FACC15]/10 px-4 py-1.5 text-xs font-bold text-[#FACC15]">
               <WifiOff className="h-3.5 w-3.5" /> Not Connected
             </span>
           )}
@@ -147,10 +154,10 @@ export default function MyPacks() {
               key={pack._id}
               type="button"
               onClick={() => setActivePackId(pack._id)}
-              className={`rounded-xl px-3.5 py-2 text-sm font-medium transition ${
+              className={`rounded-full px-4 py-2 text-xs font-bold transition ${
                 activePack?._id === pack._id
-                  ? 'bg-emerald-500 text-zinc-950'
-                  : 'bg-zinc-900 text-zinc-300 hover:bg-zinc-800'
+                  ? 'glow-mint bg-[#2BF27A] text-[#08130C]'
+                  : 'border border-[#262936] bg-[#161820] text-zinc-300 hover:border-zinc-500 hover:text-white'
               }`}
             >
               {pack.name} ({pack.stickerIds?.length || 0})
@@ -158,19 +165,19 @@ export default function MyPacks() {
           ))}
         </div>
 
-        <form onSubmit={handleCreatePack} className="flex gap-2">
+        <form onSubmit={handleCreatePack} className="flex items-center gap-2">
           <input
             type="text"
             value={newPackName}
             onChange={(e) => setNewPackName(e.target.value)}
             placeholder="New pack name..."
-            className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:border-emerald-500 focus:outline-none"
+            className="w-44 rounded-full border border-[#262936] bg-[#14161E] px-4 py-2 text-xs font-medium text-white placeholder-zinc-500 focus:border-[#E11D64] focus:outline-none sm:w-56"
           />
           <button
             type="submit"
-            className="flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-emerald-500/50"
+            className="glow-magenta flex items-center gap-1.5 rounded-full bg-[#E11D64] px-4 py-2 text-xs font-bold text-white transition hover:brightness-110"
           >
-            <FolderPlus className="h-4 w-4" />
+            <FolderPlus className="h-3.5 w-3.5" />
             Create
           </button>
         </form>
@@ -189,11 +196,11 @@ export default function MyPacks() {
           ))}
         </div>
       ) : (
-        <div className="rounded-2xl border border-dashed border-zinc-800 py-14 text-center">
-          <p className="text-zinc-400">This pack is empty.</p>
+        <div className="rounded-3xl border border-dashed border-[#262936] bg-[#14161E]/60 py-14 text-center">
+          <p className="text-sm font-semibold text-zinc-300">This pack is empty.</p>
           <Link
             to="/"
-            className="mt-3 inline-block text-sm font-medium text-emerald-400 hover:underline"
+            className="mt-3 inline-block text-xs font-bold text-[#2BF27A] hover:underline"
           >
             Browse Explore to save stickers →
           </Link>

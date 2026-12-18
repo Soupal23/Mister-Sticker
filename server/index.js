@@ -10,6 +10,8 @@ import authRoutes from './routes/auth.js';
 import stickerRoutes from './routes/stickers.js';
 import packRoutes from './routes/packs.js';
 import whatsappRoutes from './routes/whatsapp.js';
+import battleRoutes from './routes/battles.js';
+import { registerBattleHandlers } from './sockets/battleHandler.js';
 import { initBaileysBot } from './services/baileysBot.js';
 import { ensureStarterStickers } from './services/seedStickers.js';
 import { startIngestCron } from './jobs/ingestCron.js';
@@ -38,6 +40,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/stickers', stickerRoutes);
 app.use('/api/packs', packRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
+app.use('/api/battles', battleRoutes);
 
 app.get('/api/health', (_req, res) => {
   res.json({
@@ -47,12 +50,7 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-io.on('connection', (socket) => {
-  console.log(`Socket connected: ${socket.id}`);
-  socket.on('disconnect', () => {
-    console.log(`Socket disconnected: ${socket.id}`);
-  });
-});
+registerBattleHandlers(io);
 
 async function startServer() {
   const mongoUri = process.env.MONGODB_URI;

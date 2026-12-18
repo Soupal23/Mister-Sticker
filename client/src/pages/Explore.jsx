@@ -60,8 +60,17 @@ export default function Explore() {
     if (!user) return navigate('/auth');
     setIngesting(true);
     try {
-      await api.post('/stickers/ingest/run');
-      showToast('Refreshed trending stickers from Telegram & Reddit!');
+      const { data } = await api.post('/stickers/ingest/run');
+      const tg = data?.summary?.telegram;
+      const rd = data?.summary?.reddit;
+      const messages = [];
+      if (tg?.skipped) messages.push('Telegram skipped (add TELEGRAM_BOT_TOKEN)');
+      else messages.push('Telegram synced');
+      if (rd?.skipped) messages.push('Reddit skipped (add REDDIT_CLIENT_ID/SECRET)');
+      else messages.push('Reddit synced');
+
+      const bothSkipped = tg?.skipped && rd?.skipped;
+      showToast(messages.join(' · '), bothSkipped ? 'error' : 'success');
       fetchStickers();
     } catch (err) {
       showToast(err.response?.data?.error || 'Ingest failed', 'error');

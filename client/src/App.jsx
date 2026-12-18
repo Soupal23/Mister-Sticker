@@ -4,6 +4,7 @@ import { Sparkles, Swords, Compass, FolderHeart, Sticker, LogOut, Phone, LogIn }
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Auth from './pages/Auth';
 import Explore from './pages/Explore';
+import CreateStudio from './pages/CreateStudio';
 import MyPacks from './pages/MyPacks';
 import LinkWhatsAppModal from './components/LinkWhatsAppModal';
 
@@ -104,15 +105,7 @@ function AppShell() {
         <Routes>
           <Route path="/auth" element={<Auth />} />
           <Route path="/" element={<Explore />} />
-          <Route
-            path="/create"
-            element={
-              <PlaceholderPage
-                title="AI Sticker Studio"
-                subtitle="Describe any sticker idea and turn it into a 512x512 WhatsApp-ready WebP in seconds."
-              />
-            }
-          />
+          <Route path="/create" element={<CreateStudio />} />
           <Route
             path="/battle"
             element={

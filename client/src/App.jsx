@@ -5,17 +5,10 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import Auth from './pages/Auth';
 import Explore from './pages/Explore';
 import CreateStudio from './pages/CreateStudio';
+import BattleLobby from './pages/BattleLobby';
+import BattleArena from './pages/BattleArena';
 import MyPacks from './pages/MyPacks';
 import LinkWhatsAppModal from './components/LinkWhatsAppModal';
-
-function PlaceholderPage({ title, subtitle }) {
-  return (
-    <div className="mx-auto max-w-4xl py-16 text-center">
-      <h1 className="text-3xl font-bold tracking-tight text-white">{title}</h1>
-      <p className="mt-3 text-zinc-400">{subtitle}</p>
-    </div>
-  );
-}
 
 function AppShell() {
   const { user, logout } = useAuth();
@@ -106,15 +99,8 @@ function AppShell() {
           <Route path="/auth" element={<Auth />} />
           <Route path="/" element={<Explore />} />
           <Route path="/create" element={<CreateStudio />} />
-          <Route
-            path="/battle"
-            element={
-              <PlaceholderPage
-                title="3-Round Sticker Battle Arena"
-                subtitle="Challenge a friend or the Bot across 3 rounds and let Gemini Vision decide the winner."
-              />
-            }
-          />
+          <Route path="/battle" element={<BattleLobby />} />
+          <Route path="/battle/:code" element={<BattleArena />} />
           <Route path="/packs" element={<MyPacks />} />
         </Routes>
       </main>

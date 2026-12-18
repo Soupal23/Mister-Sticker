@@ -14,6 +14,7 @@ server/baileys_auth/
 # Build & logs
 client/dist/
 server/uploads/
+server/data/
 *.log
 .DS_Store
 Thumbs.db

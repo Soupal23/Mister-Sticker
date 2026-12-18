@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import sharp from 'sharp';
 import { v2 as cloudinary } from 'cloudinary';
-import Sticker from '../models/Sticker.js';
+import { createSticker, findStickerByExternalId } from './store.js';
 import { clearTrendingCache } from './cache.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -95,13 +95,13 @@ export async function uploadStickerBuffer(webpBuffer, prefix = 'sticker') {
 
 export async function stickerExists(source, externalId) {
   if (!externalId) return false;
-  const found = await Sticker.exists({ source, externalId });
+  const found = await findStickerByExternalId(source, externalId);
   return Boolean(found);
 }
 
 /**
  * Shared Stage 2 Normalization Funnel:
- * Deduplicate -> Sharp 512x512 WebP <=100KB -> Upload -> MongoDB -> Invalidate Cache
+ * Deduplicate -> Sharp 512x512 WebP <=100KB -> Upload -> DB -> Invalidate Cache
  */
 export async function ingestNormalizedSticker({
   buffer,
@@ -116,14 +116,14 @@ export async function ingestNormalizedSticker({
   creatorId = null,
 }) {
   if (externalId) {
-    const existing = await Sticker.findOne({ source, externalId });
+    const existing = await findStickerByExternalId(source, externalId);
     if (existing) return { sticker: existing, skipped: true };
   }
 
   const webpBuffer = await normalizeToWhatsAppWebp(buffer);
   const imageUrl = await uploadStickerBuffer(webpBuffer, source);
 
-  const sticker = await Sticker.create({
+  const sticker = await createSticker({
     creatorId,
     title: title || 'Untitled Sticker',
     prompt,

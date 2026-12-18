@@ -3,7 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
 import axios from 'axios';
-import Sticker from '../models/Sticker.js';
+import { findStickerById } from '../services/store.js';
 import { requireAuth } from '../middleware/auth.js';
 import { getBotStatus, sendStickerToWhatsApp } from '../services/baileysBot.js';
 import { normalizeToWhatsAppWebp } from '../services/stickerProcessor.js';
@@ -55,7 +55,7 @@ router.post('/send-sticker', requireAuth, async (req, res) => {
     }
     lastSentAt.set(userKey, now);
 
-    const sticker = await Sticker.findById(stickerId);
+    const sticker = await findStickerById(stickerId);
     if (!sticker) {
       return res.status(404).json({ error: 'Sticker not found' });
     }

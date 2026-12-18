@@ -1,4 +1,4 @@
-import Sticker from '../models/Sticker.js';
+import { countStickers } from './store.js';
 import { ingestNormalizedSticker } from './stickerProcessor.js';
 
 const STARTER_STICKERS = [
@@ -120,7 +120,7 @@ function buildSvgSticker({ top, bottom, emoji, bg, accent }) {
 }
 
 export async function ensureStarterStickers() {
-  const count = await Sticker.countDocuments();
+  const count = await countStickers();
   if (count > 0) return { seeded: 0 };
 
   let seeded = 0;

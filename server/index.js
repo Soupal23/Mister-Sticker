@@ -15,6 +15,7 @@ import { registerBattleHandlers } from './sockets/battleHandler.js';
 import { initBaileysBot } from './services/baileysBot.js';
 import { ensureStarterStickers } from './services/seedStickers.js';
 import { startIngestCron } from './jobs/ingestCron.js';
+import { isMongoConnected } from './services/store.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -46,30 +47,36 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     service: 'mister-sticker-server',
+    storageMode: isMongoConnected() ? 'mongodb' : 'local-json',
     dbState: mongoose.connection.readyState,
   });
 });
 
 registerBattleHandlers(io);
 
-async function startServer() {
-  const mongoUri = process.env.MONGODB_URI;
+async function connectDatabase() {
+  const mongoUri = process.env.MONGODB_URI?.trim();
   if (mongoUri) {
     try {
-      await mongoose.connect(mongoUri);
+      await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 4000 });
       console.log('Connected to MongoDB');
-      await ensureStarterStickers();
+      return;
     } catch (err) {
-      console.warn('MongoDB connection failed (server will still boot):', err.message);
+      console.warn('MongoDB unreachable, switching to local JSON store:', err.message);
     }
   } else {
-    console.warn('MONGODB_URI not set; running without DB connection');
+    console.log('MONGODB_URI not set — using local JSON store (server/data/local-db.json)');
   }
+}
+
+async function startServer() {
+  await connectDatabase();
+  await ensureStarterStickers();
 
   startIngestCron();
   initBaileysBot().catch((err) => console.warn('Baileys init warning:', err.message));
 
-  server.listen(PORT, () => {
+  server.listen(PORT, '0.0.0.0', () => {
     console.log(`Mister Sticker server listening on http://localhost:${PORT}`);
   });
 }

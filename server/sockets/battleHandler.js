@@ -1,7 +1,12 @@
 import jwt from 'jsonwebtoken';
-import User from '../models/User.js';
-import Sticker from '../models/Sticker.js';
-import Battle from '../models/Battle.js';
+import {
+  createBattleRecord,
+  findStickerById,
+  findUserById,
+  incrementUserStats,
+  queryTrendingStickers,
+  updateBattleByCode,
+} from '../services/store.js';
 import { judgeStickerBattle } from '../services/geminiService.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'mister-sticker-dev-secret';
@@ -72,7 +77,7 @@ function serializeRoom(room) {
 }
 
 async function pickBotSticker(usedIds) {
-  const all = await Sticker.find().sort({ trendingScore: -1 }).limit(30).lean();
+  const all = await queryTrendingStickers({ limit: 30 });
   const candidates = all.filter((s) => !usedIds.has(String(s._id)));
   const pool = candidates.length > 0 ? candidates : all;
   if (!pool.length) return null;
@@ -87,7 +92,7 @@ export function registerBattleHandlers(io) {
       const token = socket.handshake.auth?.token;
       if (!token) return next(new Error('Authentication required'));
       const decoded = jwt.verify(token, JWT_SECRET);
-      const user = await User.findById(decoded.userId);
+      const user = await findUserById(decoded.userId);
       if (!user) return next(new Error('User not found'));
       socket.user = { id: String(user._id), username: user.username };
       next();
@@ -190,40 +195,33 @@ export function registerBattleHandlers(io) {
         ? room.player2.id
         : null;
 
-    await Battle.findOneAndUpdate(
-      { roomCode: room.roomCode },
-      {
-        status: 'finished',
-        rounds: room.rounds.map((r) => ({
-          roundNumber: r.roundNumber,
-          scenario: r.scenario,
-          p1StickerId: r.p1StickerId,
-          p2StickerId: r.p2StickerId,
-          p1ImageUrl: r.p1ImageUrl,
-          p2ImageUrl: r.p2ImageUrl,
-        })),
-        winnerSlot: verdict.winnerSlot || 'draw',
-        winnerId,
-        aiVerdict: verdict,
-      }
-    );
+    await updateBattleByCode(room.roomCode, {
+      status: 'finished',
+      rounds: room.rounds.map((r) => ({
+        roundNumber: r.roundNumber,
+        scenario: r.scenario,
+        p1StickerId: r.p1StickerId,
+        p2StickerId: r.p2StickerId,
+        p1ImageUrl: r.p1ImageUrl,
+        p2ImageUrl: r.p2ImageUrl,
+      })),
+      winnerSlot: verdict.winnerSlot || 'draw',
+      winnerId,
+      aiVerdict: verdict,
+    });
 
     // Update XP & battle wins for human players
-    await User.findByIdAndUpdate(room.player1.id, {
-      $inc: {
-        battlesPlayed: 1,
-        battleWins: verdict.winnerSlot === 'player1' ? 1 : 0,
-        xp: verdict.winnerSlot === 'player1' ? 100 : 35,
-      },
+    await incrementUserStats(room.player1.id, {
+      played: 1,
+      wins: verdict.winnerSlot === 'player1' ? 1 : 0,
+      xp: verdict.winnerSlot === 'player1' ? 100 : 35,
     }).catch(() => {});
 
     if (!room.vsBot && room.player2?.id) {
-      await User.findByIdAndUpdate(room.player2.id, {
-        $inc: {
-          battlesPlayed: 1,
-          battleWins: verdict.winnerSlot === 'player2' ? 1 : 0,
-          xp: verdict.winnerSlot === 'player2' ? 100 : 35,
-        },
+      await incrementUserStats(room.player2.id, {
+        played: 1,
+        wins: verdict.winnerSlot === 'player2' ? 1 : 0,
+        xp: verdict.winnerSlot === 'player2' ? 100 : 35,
       }).catch(() => {});
     }
 
@@ -272,7 +270,7 @@ export function registerBattleHandlers(io) {
         rooms.set(roomCode, room);
         socket.join(roomCode);
 
-        await Battle.create({
+        await createBattleRecord({
           roomCode,
           player1Id: socket.user.id,
           player1Name: socket.user.username,
@@ -311,10 +309,11 @@ export function registerBattleHandlers(io) {
             return cb?.({ ok: false, error: 'This battle room is already full' });
           }
           room.player2 = { ...socket.user, socketId: socket.id };
-          await Battle.findOneAndUpdate(
-            { roomCode: code },
-            { player2Id: socket.user.id, player2Name: socket.user.username, status: 'active' }
-          );
+          await updateBattleByCode(code, {
+            player2Id: socket.user.id,
+            player2Name: socket.user.username,
+            status: 'active',
+          });
         } else if (isP1) {
           room.player1.socketId = socket.id;
         } else if (isP2) {
@@ -348,7 +347,7 @@ export function registerBattleHandlers(io) {
           return cb?.({ ok: false, error: 'Round already revealed' });
         }
 
-        const sticker = await Sticker.findById(stickerId).lean();
+        const sticker = await findStickerById(stickerId);
         if (!sticker) {
           return cb?.({ ok: false, error: 'Sticker not found' });
         }

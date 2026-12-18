@@ -1,10 +1,10 @@
 import jwt from 'jsonwebtoken';
-import User from '../models/User.js';
+import { findUserById } from '../services/store.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'mister-sticker-dev-secret';
 
 export function signToken(userId) {
-  return jwt.sign({ userId }, JWT_SECRET, { expiresIn: '14d' });
+  return jwt.sign({ userId: String(userId) }, JWT_SECRET, { expiresIn: '14d' });
 }
 
 export async function requireAuth(req, res, next) {
@@ -16,7 +16,7 @@ export async function requireAuth(req, res, next) {
     }
 
     const decoded = jwt.verify(token, JWT_SECRET);
-    const user = await User.findById(decoded.userId);
+    const user = await findUserById(decoded.userId);
     if (!user) {
       return res.status(401).json({ error: 'User not found' });
     }
@@ -34,7 +34,7 @@ export async function optionalAuth(req, _res, next) {
     const token = header.startsWith('Bearer ') ? header.slice(7) : null;
     if (token) {
       const decoded = jwt.verify(token, JWT_SECRET);
-      const user = await User.findById(decoded.userId);
+      const user = await findUserById(decoded.userId);
       if (user) req.user = user;
     }
   } catch (_err) {

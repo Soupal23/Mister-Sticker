@@ -1,25 +1,18 @@
 import express from 'express';
-import Pack from '../models/Pack.js';
-import Sticker from '../models/Sticker.js';
 import { requireAuth } from '../middleware/auth.js';
+import {
+  addStickerToPack,
+  createPack,
+  findStickerById,
+  getUserPacks,
+  removeStickerFromPack,
+} from '../services/store.js';
 
 const router = express.Router();
 
 router.get('/', requireAuth, async (req, res) => {
   try {
-    let packs = await Pack.find({ userId: req.user._id })
-      .populate('stickerIds')
-      .sort({ createdAt: 1 });
-
-    if (packs.length === 0) {
-      const created = await Pack.create({
-        userId: req.user._id,
-        name: 'Favorites',
-        stickerIds: [],
-      });
-      packs = [created];
-    }
-
+    const packs = await getUserPacks(req.user._id);
     return res.json({ packs });
   } catch (err) {
     console.error('Get packs error:', err);
@@ -33,11 +26,7 @@ router.post('/', requireAuth, async (req, res) => {
     if (!name) {
       return res.status(400).json({ error: 'Pack name is required' });
     }
-    const pack = await Pack.create({
-      userId: req.user._id,
-      name: name.slice(0, 60),
-      stickerIds: [],
-    });
+    const pack = await createPack(req.user._id, name.slice(0, 60));
     return res.status(201).json({ pack });
   } catch (err) {
     console.error('Create pack error:', err);
@@ -52,27 +41,13 @@ router.post('/save-sticker', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'stickerId is required' });
     }
 
-    const exists = await Sticker.exists({ _id: stickerId });
+    const exists = await findStickerById(stickerId);
     if (!exists) {
       return res.status(404).json({ error: 'Sticker not found' });
     }
 
-    let pack = packId
-      ? await Pack.findOne({ _id: packId, userId: req.user._id })
-      : await Pack.findOne({ userId: req.user._id }).sort({ createdAt: 1 });
-
-    if (!pack) {
-      pack = await Pack.create({ userId: req.user._id, name: 'Favorites', stickerIds: [] });
-    }
-
-    const alreadyInPack = pack.stickerIds.some((id) => String(id) === String(stickerId));
-    if (!alreadyInPack) {
-      pack.stickerIds.push(stickerId);
-      await pack.save();
-    }
-
-    await pack.populate('stickerIds');
-    return res.json({ pack, added: !alreadyInPack });
+    const result = await addStickerToPack(req.user._id, stickerId, packId);
+    return res.json(result);
   } catch (err) {
     console.error('Save sticker to pack error:', err);
     return res.status(500).json({ error: 'Could not save sticker to pack' });
@@ -81,16 +56,14 @@ router.post('/save-sticker', requireAuth, async (req, res) => {
 
 router.delete('/:packId/stickers/:stickerId', requireAuth, async (req, res) => {
   try {
-    const pack = await Pack.findOne({ _id: req.params.packId, userId: req.user._id });
+    const pack = await removeStickerFromPack(
+      req.user._id,
+      req.params.packId,
+      req.params.stickerId
+    );
     if (!pack) {
       return res.status(404).json({ error: 'Pack not found' });
     }
-
-    pack.stickerIds = pack.stickerIds.filter(
-      (id) => String(id) !== String(req.params.stickerId)
-    );
-    await pack.save();
-    await pack.populate('stickerIds');
     return res.json({ pack });
   } catch (err) {
     console.error('Remove sticker error:', err);

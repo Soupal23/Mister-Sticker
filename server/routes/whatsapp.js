@@ -28,8 +28,9 @@ async function loadStickerBuffer(imageUrl) {
   return Buffer.from(res.data);
 }
 
-router.get('/status', (_req, res) => {
-  res.json(getBotStatus());
+router.get('/status', requireAuth, (_req, res) => {
+  const { status, hasQr } = getBotStatus();
+  res.json({ status, hasQr });
 });
 
 router.post('/send-sticker', requireAuth, async (req, res) => {

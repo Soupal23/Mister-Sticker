@@ -15,6 +15,11 @@ export function extractPackShortName(input) {
   return trimmed.replace(/[^A-Za-z0-9_]/g, '');
 }
 
+function sanitizeTelegramError(err, token) {
+  const msg = String(err?.response?.data?.description || err?.message || 'Telegram request failed');
+  return token ? msg.split(token).join('[REDACTED]') : msg;
+}
+
 export async function importTelegramPack(packInput, { limit = 20, creatorId = null } = {}) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) {
@@ -26,10 +31,15 @@ export async function importTelegramPack(packInput, { limit = 20, creatorId = nu
     throw new Error('Provide a valid Telegram sticker pack name or t.me/addstickers/... link');
   }
 
-  const setRes = await axios.get(`https://api.telegram.org/bot${token}/getStickerSet`, {
-    params: { name: packName },
-    timeout: 15000,
-  });
+  let setRes;
+  try {
+    setRes = await axios.get(`https://api.telegram.org/bot${token}/getStickerSet`, {
+      params: { name: packName },
+      timeout: 15000,
+    });
+  } catch (err) {
+    throw new Error(sanitizeTelegramError(err, token));
+  }
 
   if (!setRes.data?.ok || !setRes.data?.result) {
     throw new Error(setRes.data?.description || `Sticker pack "${packName}" not found`);
@@ -82,7 +92,7 @@ export async function importTelegramPack(packInput, { limit = 20, creatorId = nu
       if (wasSkipped) skipped++;
       else imported.push(sticker);
     } catch (err) {
-      console.warn(`Failed Telegram sticker ${externalId}:`, err.message);
+      console.warn(`Failed Telegram sticker ${externalId}:`, sanitizeTelegramError(err, token));
     }
   }
 

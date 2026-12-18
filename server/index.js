@@ -5,6 +5,8 @@ import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import cors from 'cors';
+import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
 import mongoose from 'mongoose';
 import { Server } from 'socket.io';
 import authRoutes from './routes/auth.js';
@@ -24,20 +26,44 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const server = http.createServer(app);
 
-const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
+const ALLOWED_ORIGINS = String(process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
 const PORT = process.env.PORT || 5000;
+
+const corsOrigin = (origin, callback) => {
+  if (!origin || ALLOWED_ORIGINS.includes(origin)) {
+    return callback(null, true);
+  }
+  return callback(new Error('Not allowed by CORS'));
+};
 
 const io = new Server(server, {
   cors: {
-    origin: CLIENT_URL,
+    origin: corsOrigin,
     methods: ['GET', 'POST'],
   },
 });
 
-app.use(cors({ origin: CLIENT_URL, credentials: true }));
-app.use(express.json({ limit: '10mb' }));
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
+app.use(cors({ origin: corsOrigin, credentials: true }));
+app.use(express.json({ limit: '256kb' }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Please slow down and try again shortly.' },
+});
+
+app.use('/api', apiLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/stickers', stickerRoutes);
 app.use('/api/packs', packRoutes);
@@ -51,6 +77,23 @@ app.get('/api/health', (_req, res) => {
     storageMode: isMongoConnected() ? 'mongodb' : 'local-json',
     dbState: mongoose.connection.readyState,
   });
+});
+
+// JSON 404 handler for unknown API routes
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API endpoint not found' });
+});
+
+// Global error handler
+app.use((err, _req, res, _next) => {
+  if (err?.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Invalid JSON request body' });
+  }
+  if (err?.message === 'Not allowed by CORS') {
+    return res.status(403).json({ error: 'Origin not allowed by CORS' });
+  }
+  console.error('Unhandled server error:', err?.message || err);
+  return res.status(err?.status || 500).json({ error: 'Internal server error' });
 });
 
 registerBattleHandlers(io);

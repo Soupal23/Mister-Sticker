@@ -1,5 +1,6 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
+import { rateLimit } from 'express-rate-limit';
 import { requireAuth, signToken } from '../middleware/auth.js';
 import {
   createPack,
@@ -11,29 +12,57 @@ import {
 
 const router = express.Router();
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many authentication attempts. Please wait a few minutes and try again.' },
+});
+
+const guestLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many guest sessions created from this IP. Please try again shortly.' },
+});
+
 function sanitizePhone(raw) {
   return String(raw || '').replace(/[^\d]/g, '');
 }
 
-router.post('/register', async (req, res) => {
+router.post('/register', authLimiter, async (req, res) => {
   try {
-    const { username, email, password } = req.body;
+    const { username, email, password } = req.body || {};
     if (!username || !email || !password) {
       return res.status(400).json({ error: 'Username, email, and password are required' });
     }
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    const cleanUsername = String(username).trim();
+    const cleanEmail = String(email).toLowerCase().trim();
+    const cleanPassword = String(password);
+
+    if (cleanUsername.length < 2 || cleanUsername.length > 30) {
+      return res.status(400).json({ error: 'Username must be between 2 and 30 characters' });
+    }
+    if (!EMAIL_RE.test(cleanEmail) || cleanEmail.length > 120) {
+      return res.status(400).json({ error: 'Enter a valid email address' });
+    }
+    if (cleanPassword.length < 6 || cleanPassword.length > 128) {
+      return res.status(400).json({ error: 'Password must be between 6 and 128 characters' });
     }
 
-    const existing = await findUserByEmail(email);
+    const existing = await findUserByEmail(cleanEmail);
     if (existing) {
       return res.status(409).json({ error: 'An account with that email already exists' });
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await bcrypt.hash(cleanPassword, 10);
     const user = await createUser({
-      username: username.trim(),
-      email: email.toLowerCase().trim(),
+      username: cleanUsername,
+      email: cleanEmail,
       passwordHash,
       isGuest: false,
     });
@@ -48,9 +77,9 @@ router.post('/register', async (req, res) => {
   }
 });
 
-router.post('/login', async (req, res) => {
+router.post('/login', authLimiter, async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password are required' });
     }
@@ -73,7 +102,7 @@ router.post('/login', async (req, res) => {
   }
 });
 
-router.post('/guest', async (req, res) => {
+router.post('/guest', guestLimiter, async (req, res) => {
   try {
     const suffix = Math.floor(1000 + Math.random() * 9000);
     const chosenName = req.body?.username?.trim();

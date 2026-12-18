@@ -14,6 +14,11 @@ const DATA_FILE = path.resolve(__dirname, '../data/local-db.json');
 
 let mem = { users: [], stickers: [], packs: [], battles: [] };
 let loaded = false;
+let writeChain = Promise.resolve();
+
+function escapeRegex(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 export function isMongoConnected() {
   return mongoose.connection.readyState === 1;
@@ -41,8 +46,14 @@ async function ensureLocalLoaded() {
 }
 
 async function flushLocal() {
-  await fs.mkdir(path.dirname(DATA_FILE), { recursive: true });
-  await fs.writeFile(DATA_FILE, JSON.stringify(mem, null, 2), 'utf8');
+  const payload = JSON.stringify(mem, null, 2);
+  writeChain = writeChain.then(async () => {
+    await fs.mkdir(path.dirname(DATA_FILE), { recursive: true });
+    const tmpFile = `${DATA_FILE}.tmp`;
+    await fs.writeFile(tmpFile, payload, 'utf8');
+    await fs.rename(tmpFile, DATA_FILE);
+  });
+  return writeChain;
 }
 
 export function safeUser(u) {
@@ -202,10 +213,11 @@ export async function queryTrendingStickers({ source = 'all', category = 'All', 
     if (source !== 'all') filter.source = source;
     if (category !== 'All') filter.category = category;
     if (q) {
+      const safeQ = escapeRegex(q);
       filter.$or = [
-        { title: { $regex: q, $options: 'i' } },
-        { packTitle: { $regex: q, $options: 'i' } },
-        { tags: { $regex: q, $options: 'i' } },
+        { title: { $regex: safeQ, $options: 'i' } },
+        { packTitle: { $regex: safeQ, $options: 'i' } },
+        { tags: { $regex: safeQ, $options: 'i' } },
       ];
     }
     return Sticker.find(filter)

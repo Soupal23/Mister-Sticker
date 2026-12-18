@@ -1,4 +1,4 @@
-import jwt from 'jsonwebtoken';
+import { verifyToken } from '../middleware/auth.js';
 import {
   createBattleRecord,
   findStickerById,
@@ -9,9 +9,12 @@ import {
 } from '../services/store.js';
 import { judgeStickerBattle } from '../services/geminiService.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'mister-sticker-dev-secret';
 const ROUND_DURATION_MS = 25000;
 const REVEAL_PAUSE_MS = 3500;
+const WAITING_ROOM_TTL_MS = 10 * 60 * 1000;
+const FINISHED_ROOM_TTL_MS = 5 * 60 * 1000;
+const ABANDONED_ROOM_TTL_MS = 60 * 1000;
+const VALID_MODES = new Set(['themed', 'freestyle']);
 
 const SCENARIO_POOL = [
   'When the professor says "this exact question will be on the exam"',
@@ -91,7 +94,7 @@ export function registerBattleHandlers(io) {
     try {
       const token = socket.handshake.auth?.token;
       if (!token) return next(new Error('Authentication required'));
-      const decoded = jwt.verify(token, JWT_SECRET);
+      const decoded = verifyToken(token);
       const user = await findUserById(decoded.userId);
       if (!user) return next(new Error('User not found'));
       socket.user = { id: String(user._id), username: user.username };
@@ -106,6 +109,28 @@ export function registerBattleHandlers(io) {
       clearTimeout(room.timer);
       room.timer = null;
     }
+  }
+
+  function clearCleanupTimer(room) {
+    if (room.cleanupTimer) {
+      clearTimeout(room.cleanupTimer);
+      room.cleanupTimer = null;
+    }
+  }
+
+  function deleteRoom(roomCode) {
+    const room = rooms.get(roomCode);
+    if (!room) return;
+    clearTimer(room);
+    clearCleanupTimer(room);
+    rooms.delete(roomCode);
+  }
+
+  function scheduleRoomCleanup(room, delayMs) {
+    clearCleanupTimer(room);
+    room.cleanupTimer = setTimeout(() => {
+      deleteRoom(room.roomCode);
+    }, delayMs);
   }
 
   function startRound(room, roundNumber) {
@@ -229,15 +254,18 @@ export function registerBattleHandlers(io) {
       verdict,
       state: serializeRoom(room),
     });
+
+    scheduleRoomCleanup(room, FINISHED_ROOM_TTL_MS);
   }
 
   io.on('connection', (socket) => {
     socket.on('create_room', async ({ mode = 'themed', vsBot = false } = {}, cb) => {
       try {
+        const normalizedMode = VALID_MODES.has(mode) ? mode : 'themed';
         let roomCode = generateRoomCode();
         while (rooms.has(roomCode)) roomCode = generateRoomCode();
 
-        const scenarios = pickThreeScenarios(mode);
+        const scenarios = pickThreeScenarios(normalizedMode);
         const rounds = scenarios.map((scenario, idx) => ({
           roundNumber: idx + 1,
           scenario,
@@ -252,7 +280,7 @@ export function registerBattleHandlers(io) {
 
         const room = {
           roomCode,
-          mode,
+          mode: normalizedMode,
           vsBot: Boolean(vsBot),
           status: vsBot ? 'active' : 'waiting',
           currentRound: vsBot ? 1 : 0,
@@ -264,6 +292,7 @@ export function registerBattleHandlers(io) {
           rounds,
           verdict: null,
           timer: null,
+          cleanupTimer: null,
           botUsedStickers: new Set(),
         };
 
@@ -276,7 +305,7 @@ export function registerBattleHandlers(io) {
           player1Name: socket.user.username,
           player2Name: vsBot ? 'MisterBot 🤖' : 'Waiting...',
           vsBot: Boolean(vsBot),
-          mode,
+          mode: normalizedMode,
           status: room.status,
         });
 
@@ -285,6 +314,7 @@ export function registerBattleHandlers(io) {
         if (vsBot) {
           startRound(room, 1);
         } else {
+          scheduleRoomCleanup(room, WAITING_ROOM_TTL_MS);
           io.to(roomCode).emit('room_state', serializeRoom(room));
         }
       } catch (err) {
@@ -321,6 +351,7 @@ export function registerBattleHandlers(io) {
         }
 
         socket.join(code);
+        clearCleanupTimer(room);
         cb?.({ ok: true, roomCode: code, state: serializeRoom(room) });
 
         if (room.status === 'waiting' && room.player1 && room.player2) {
@@ -358,6 +389,10 @@ export function registerBattleHandlers(io) {
           return cb?.({ ok: false, error: 'You are not a player in this room' });
         }
 
+        if ((isP1 && room.p1Locked) || (isP2 && room.p2Locked)) {
+          return cb?.({ ok: false, error: 'You already locked in a sticker for this round' });
+        }
+
         if (isP1) {
           round.p1StickerId = sticker._id;
           round.p1ImageUrl = sticker.imageUrl;
@@ -390,6 +425,20 @@ export function registerBattleHandlers(io) {
       } catch (err) {
         console.error('submit_sticker error:', err);
         cb?.({ ok: false, error: 'Could not submit sticker' });
+      }
+    });
+
+    socket.on('disconnect', () => {
+      for (const room of rooms.values()) {
+        if (room.player1?.socketId === socket.id) {
+          room.player1.socketId = null;
+        }
+        if (room.player2?.socketId === socket.id) {
+          room.player2.socketId = null;
+        }
+        if (room.status === 'waiting' && !room.player1?.socketId && !room.player2?.socketId) {
+          scheduleRoomCleanup(room, ABANDONED_ROOM_TTL_MS);
+        }
       }
     });
   });

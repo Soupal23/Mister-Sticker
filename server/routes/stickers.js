@@ -1,5 +1,11 @@
 import express from 'express';
-import { optionalAuth, requireAuth } from '../middleware/auth.js';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
+import {
+  optionalAuth,
+  requireAdminIfConfigured,
+  requireAuth,
+  requireNonGuest,
+} from '../middleware/auth.js';
 import { getCached, setCached, clearTrendingCache } from '../services/cache.js';
 import { importTelegramPack } from '../services/telegramIngest.js';
 import { runFullTrendingIngest } from '../jobs/ingestCron.js';
@@ -8,6 +14,35 @@ import { ingestNormalizedSticker } from '../services/stickerProcessor.js';
 import { queryTrendingStickers, toggleLikeSticker } from '../services/store.js';
 
 const router = express.Router();
+
+let ingestInProgress = false;
+
+const generateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: (req) => (req.user?.isGuest ? 5 : 15),
+  keyGenerator: (req) => (req.user?._id ? `u:${req.user._id}` : ipKeyGenerator(req.ip)),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'AI generation rate limit reached. Please wait a few minutes and try again.' },
+});
+
+const telegramImportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: (req) => (req.user?.isGuest ? 2 : 8),
+  keyGenerator: (req) => (req.user?._id ? `u:${req.user._id}` : ipKeyGenerator(req.ip)),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many Telegram imports. Please wait a few minutes before importing another pack.' },
+});
+
+const ingestLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  max: 1,
+  keyGenerator: () => 'global-ingest',
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Trending sync already ran recently. Please wait 5 minutes before syncing again.' },
+});
 
 router.get('/trending', optionalAuth, async (req, res) => {
   try {
@@ -47,7 +82,7 @@ router.post('/:id/like', requireAuth, async (req, res) => {
   }
 });
 
-router.post('/import-telegram', requireAuth, async (req, res) => {
+router.post('/import-telegram', requireAuth, telegramImportLimiter, async (req, res) => {
   try {
     const { packUrlOrName, limit } = req.body;
     if (!packUrlOrName) {
@@ -66,16 +101,16 @@ router.post('/import-telegram', requireAuth, async (req, res) => {
   }
 });
 
-router.post('/generate', requireAuth, async (req, res) => {
+router.post('/generate', requireAuth, generateLimiter, async (req, res) => {
   try {
     const prompt = String(req.body?.prompt || '').trim();
-    const style = String(req.body?.style || 'Cartoon');
-    const topCaption = String(req.body?.topCaption || '').trim();
-    const bottomCaption = String(req.body?.bottomCaption || '').trim();
-    const category = String(req.body?.category || 'Memes');
+    const style = String(req.body?.style || 'Cartoon').trim().slice(0, 40);
+    const topCaption = String(req.body?.topCaption || '').trim().slice(0, 80);
+    const bottomCaption = String(req.body?.bottomCaption || '').trim().slice(0, 80);
+    const category = String(req.body?.category || 'Memes').trim().slice(0, 40);
 
-    if (prompt.length < 3) {
-      return res.status(400).json({ error: 'Describe your sticker in at least 3 characters' });
+    if (prompt.length < 3 || prompt.length > 300) {
+      return res.status(400).json({ error: 'Describe your sticker in 3 to 300 characters' });
     }
 
     const { buffer, usedFallback } = await generateStickerImageBuffer({
@@ -104,14 +139,27 @@ router.post('/generate', requireAuth, async (req, res) => {
   }
 });
 
-router.post('/ingest/run', requireAuth, async (_req, res) => {
-  try {
-    const summary = await runFullTrendingIngest();
-    return res.json({ ok: true, summary });
-  } catch (err) {
-    console.error('Manual ingest error:', err);
-    return res.status(500).json({ error: 'Ingestion run failed' });
+router.post(
+  '/ingest/run',
+  requireAuth,
+  requireNonGuest,
+  requireAdminIfConfigured,
+  ingestLimiter,
+  async (_req, res) => {
+    if (ingestInProgress) {
+      return res.status(429).json({ error: 'A trending sync is already in progress' });
+    }
+    ingestInProgress = true;
+    try {
+      const summary = await runFullTrendingIngest();
+      return res.json({ ok: true, summary });
+    } catch (err) {
+      console.error('Manual ingest error:', err);
+      return res.status(500).json({ error: 'Ingestion run failed' });
+    } finally {
+      ingestInProgress = false;
+    }
   }
-});
+);
 
 export default router;

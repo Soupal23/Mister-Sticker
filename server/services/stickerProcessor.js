@@ -72,19 +72,23 @@ export async function uploadStickerBuffer(webpBuffer, prefix = 'sticker') {
   const uniqueName = `${prefix}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
 
   if (hasCloudinary) {
-    const result = await new Promise((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        {
-          folder: 'mister-sticker',
-          public_id: uniqueName,
-          format: 'webp',
-          resource_type: 'image',
-        },
-        (err, res) => (err ? reject(err) : resolve(res))
-      );
-      stream.end(webpBuffer);
-    });
-    return result.secure_url;
+    try {
+      const result = await new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          {
+            folder: 'mister-sticker',
+            public_id: uniqueName,
+            format: 'webp',
+            resource_type: 'image',
+          },
+          (err, res) => (err ? reject(err) : resolve(res))
+        );
+        stream.end(webpBuffer);
+      });
+      return result.secure_url;
+    } catch (err) {
+      console.warn('Cloudinary upload failed, falling back to local /uploads:', err.message || err);
+    }
   }
 
   await fs.mkdir(UPLOADS_DIR, { recursive: true });

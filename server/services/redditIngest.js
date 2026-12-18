@@ -109,60 +109,61 @@ async function fetchSubredditPosts(sub, limit, oauthToken, userAgent) {
     });
 }
 
-export async function runRedditMemeIngest({ subreddits = DEFAULT_SUBREDDITS, limit = 8 } = {}) {
+export async function runRedditMemeIngest({ subreddits = DEFAULT_SUBREDDITS, limit = 4 } = {}) {
   const token = await getRedditAccessToken().catch(() => null);
   const userAgent = process.env.REDDIT_USER_AGENT || 'MisterStickerBot/1.0';
-  const summary = [];
 
-  for (const sub of subreddits) {
-    let importedCount = 0;
-    let skippedCount = 0;
+  const summary = await Promise.all(
+    subreddits.map(async (sub) => {
+      let importedCount = 0;
+      let skippedCount = 0;
 
-    try {
-      const posts = await fetchSubredditPosts(sub, limit, token, userAgent);
+      try {
+        const posts = await fetchSubredditPosts(sub, limit, token, userAgent);
 
-      for (const post of posts) {
-        const externalId = `reddit_${post.id}`;
-        if (await stickerExists('reddit', externalId)) {
-          skippedCount++;
-          continue;
+        for (const post of posts) {
+          const externalId = `reddit_${post.id}`;
+          if (await stickerExists('reddit', externalId)) {
+            skippedCount++;
+            continue;
+          }
+
+          try {
+            const imgRes = await axios.get(post.url, {
+              responseType: 'arraybuffer',
+              timeout: 12000,
+            });
+
+            const cutBuffer = await runCutoutWorker(Buffer.from(imgRes.data));
+            const titleWords = String(post.title || '')
+              .split(/\s+/)
+              .filter((w) => w.length > 3)
+              .slice(0, 5);
+
+            const { skipped } = await ingestNormalizedSticker({
+              buffer: cutBuffer,
+              source: 'reddit',
+              externalId,
+              title: String(post.title || `r/${sub} meme`).slice(0, 100),
+              packTitle: `r/${sub}`,
+              category: sub.toLowerCase().includes('indian') ? 'Desi Memes' : 'Memes',
+              tags: ['reddit', sub.toLowerCase(), ...titleWords],
+              trendingScore: post.ups,
+            });
+
+            if (skipped) skippedCount++;
+            else importedCount++;
+          } catch (err) {
+            console.warn(`Failed Reddit post ${externalId}:`, err.message);
+          }
         }
 
-        try {
-          const imgRes = await axios.get(post.url, {
-            responseType: 'arraybuffer',
-            timeout: 20000,
-          });
-
-          const cutBuffer = await runCutoutWorker(Buffer.from(imgRes.data));
-          const titleWords = String(post.title || '')
-            .split(/\s+/)
-            .filter((w) => w.length > 3)
-            .slice(0, 5);
-
-          const { skipped } = await ingestNormalizedSticker({
-            buffer: cutBuffer,
-            source: 'reddit',
-            externalId,
-            title: String(post.title || `r/${sub} meme`).slice(0, 100),
-            packTitle: `r/${sub}`,
-            category: sub.toLowerCase().includes('indian') ? 'Desi Memes' : 'Memes',
-            tags: ['reddit', sub.toLowerCase(), ...titleWords],
-            trendingScore: post.ups,
-          });
-
-          if (skipped) skippedCount++;
-          else importedCount++;
-        } catch (err) {
-          console.warn(`Failed Reddit post ${externalId}:`, err.message);
-        }
+        return { subreddit: sub, importedCount, skippedCount };
+      } catch (err) {
+        return { subreddit: sub, error: err.message };
       }
-
-      summary.push({ subreddit: sub, importedCount, skippedCount });
-    } catch (err) {
-      summary.push({ subreddit: sub, error: err.message });
-    }
-  }
+    })
+  );
 
   return { skipped: false, mode: token ? 'oauth' : 'meme-api', summary };
 }

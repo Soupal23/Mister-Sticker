@@ -2,10 +2,10 @@ import axios from 'axios';
 import { ingestNormalizedSticker, stickerExists } from './stickerProcessor.js';
 
 const DEFAULT_SEED_PACKS = [
-  'Animals',
-  'MemePack',
   'PepeTheFrog',
   'CatMemes',
+  'Simpsons',
+  'Animals',
 ];
 
 export function extractPackShortName(input) {
@@ -100,14 +100,15 @@ export async function runTelegramSeedIngest() {
     return { skipped: true, reason: 'TELEGRAM_BOT_TOKEN not set' };
   }
 
-  const results = [];
-  for (const packName of DEFAULT_SEED_PACKS) {
-    try {
-      const res = await importTelegramPack(packName, { limit: 10 });
-      results.push({ packName, imported: res.importedCount, skipped: res.skippedCount });
-    } catch (err) {
-      results.push({ packName, error: err.message });
-    }
-  }
+  const results = await Promise.all(
+    DEFAULT_SEED_PACKS.map(async (packName) => {
+      try {
+        const res = await importTelegramPack(packName, { limit: 4 });
+        return { packName, imported: res.importedCount, skipped: res.skippedCount };
+      } catch (err) {
+        return { packName, error: err.message };
+      }
+    })
+  );
   return { skipped: false, results };
 }

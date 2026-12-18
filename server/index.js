@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import dns from 'dns';
 import express from 'express';
 import http from 'http';
 import path from 'path';
@@ -14,8 +15,8 @@ import battleRoutes from './routes/battles.js';
 import { registerBattleHandlers } from './sockets/battleHandler.js';
 import { initBaileysBot } from './services/baileysBot.js';
 import { ensureStarterStickers } from './services/seedStickers.js';
-import { startIngestCron } from './jobs/ingestCron.js';
-import { isMongoConnected } from './services/store.js';
+import { startIngestCron, runFullTrendingIngest } from './jobs/ingestCron.js';
+import { isMongoConnected, queryTrendingStickers } from './services/store.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -58,7 +59,9 @@ async function connectDatabase() {
   const mongoUri = process.env.MONGODB_URI?.trim();
   if (mongoUri) {
     try {
-      await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 4000 });
+      // Fixes Windows/ISP DNS resolvers failing SRV lookups for mongodb+srv://
+      dns.setServers(['8.8.8.8', '1.1.1.1']);
+      await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 6000 });
       console.log('Connected to MongoDB');
       return;
     } catch (err) {
@@ -79,6 +82,19 @@ async function startServer() {
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Mister Sticker server listening on http://localhost:${PORT}`);
   });
+
+  // Auto-populate Telegram & Reddit stickers on first boot if none exist yet
+  Promise.all([
+    queryTrendingStickers({ source: 'telegram', limit: 1 }),
+    queryTrendingStickers({ source: 'reddit', limit: 1 }),
+  ])
+    .then(([tg, rd]) => {
+      if (tg.length === 0 || rd.length === 0) {
+        console.log('Auto-syncing initial Telegram & Reddit trending stickers in background...');
+        runFullTrendingIngest().catch((err) => console.warn('Initial auto-sync warning:', err.message));
+      }
+    })
+    .catch(() => {});
 }
 
 startServer();
